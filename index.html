@@ -103,6 +103,7 @@
       const [results, setResults] = useState([]);
       const [trials, setTrials] = useState([]);
       const [animationOffset, setAnimationOffset] = useState(0);
+      const [pulseDuration, setPulseDuration] = useState(70); // ms
       
       // RGB color inputs
       const [yellowR, setYellowR] = useState(255);
@@ -134,24 +135,16 @@
       const hasRespondedRef = useRef(false);
       const flashEndTimeRef = useRef(0);
 
-      // Frame-perfect offsets for 120Hz displays  
-      const FRAME_MS = 1000 / 120; // 8.333... ms
-      
-      const offsets = [
-        0,              // 0 frames - simultaneous  
-        FRAME_MS * 1,   // 1 frame delay (8.333ms) - left first
-        -FRAME_MS * 1,  // 1 frame delay (8.333ms) - right first
-        FRAME_MS * 2,   // 2 frames delay (16.667ms) - left first
-        -FRAME_MS * 2,  // 2 frames delay (16.667ms) - right first
-        FRAME_MS * 3,   // 3 frames delay (25.000ms) - left first
-        -FRAME_MS * 3,  // 3 frames delay (25.000ms) - right first
-        FRAME_MS * 4,   // 4 frames delay (33.333ms) - left first
-        -FRAME_MS * 4,  // 4 frames delay (33.333ms) - right first
-        FRAME_MS * 5,   // 5 frames delay (41.667ms) - left first
-        -FRAME_MS * 5,  // 5 frames delay (41.667ms) - right first
-        FRAME_MS * 6,   // 6 frames delay (50.000ms) - left first
-        -FRAME_MS * 6   // 6 frames delay (50.000ms) - right first
-      ];
+      // 60 Hz frame-aligned offsets: 0 … 150 ms in 16.67 ms steps, ± pairs
+      const FRAME_60 = 1000 / 60; // 16.6667 ms
+      const offsets = (() => {
+        const arr = [0]; // simultaneous
+        for (let i = 1; i <= 9; i++) { // 9 × 16.67 ≈ 150 ms
+          const ms = FRAME_60 * i;
+          arr.push(ms, -ms);
+        }
+        return arr;
+      })();
 
       useEffect(() => {
         const trialList = [...offsets].sort(() => Math.random() - 0.5);
@@ -247,7 +240,7 @@
 
       const executeFlash = (offsetMs) => {
         const startTime = performance.now();
-        const FLASH_DURATION = 70; // Changed to 70ms
+        const FLASH_DURATION = pulseDuration;
         let hasShownFirstBlock = false;
         let hasShownSecondBlock = false;
         
@@ -442,10 +435,27 @@
                   </div>
                 </div>
               </div>
+
+              {/* Pulse Duration */}
+              <div className="bg-gray-800/50 p-6 rounded-lg mb-6">
+                <h2 className="text-xl font-bold mb-3">Pulse Duration</h2>
+                <div className="flex items-center gap-4">
+                  <input
+                    type="number"
+                    min="10"
+                    max="500"
+                    value={pulseDuration}
+                    onChange={(e) => setPulseDuration(Math.max(10, Math.min(500, parseInt(e.target.value) || 10)))}
+                    className="w-24 bg-gray-700 text-white px-3 py-2 rounded text-lg text-center font-mono"
+                  />
+                  <span className="text-gray-300 text-lg">ms</span>
+                  <span className="text-gray-500 text-sm ml-2">(10 – 500)</span>
+                </div>
+              </div>
               
               <div className="bg-gray-800/50 p-4 rounded-lg mb-4">
                 <p className="font-bold mb-2">Your task:</p>
-                <p className="mb-3">Two blue squares will flash on a yellow background. Report whether they appeared at the same time or if one appeared first.</p>
+                <p className="mb-3">Two blue circles will flash on a yellow background. Report whether they appeared at the same time or if one appeared first.</p>
               </div>
               
               <div className="bg-gray-800/50 p-4 rounded-lg mb-4 space-y-1">
@@ -460,7 +470,7 @@
                 <p>• Respond quickly when buttons light up</p>
               </div>
               
-              <p className="text-gray-400 text-sm mb-6">1 practice trial + 13 test trials</p>
+              <p className="text-gray-400 text-sm mb-6">1 practice trial + {offsets.length} test trials</p>
               
               <button
                 onClick={startTest}
@@ -481,7 +491,7 @@
         });
         const csvText = csvDetails.join('\n');
 
-        const uniqueOffsets = [0, 8.333, 16.667, 25.0, 33.333, 41.667, 50.0];
+        const uniqueOffsets = [0, 16.667, 33.333, 50.0, 66.667, 83.333, 100.0, 116.667, 133.333, 150.0];
         const summaryData = uniqueOffsets.map(absOffset => {
           const offsetResults = results.filter(r => Math.abs(Math.abs(r.offset) - absOffset) < 0.01);
           const sameCount = offsetResults.filter(r => r.response === 'Same').length;
@@ -590,11 +600,11 @@
           </div>
 
           <div className="flex gap-8 items-center justify-center mb-12" style={{ height: '200px' }}>
-            <div className="w-32 h-32 flex items-center justify-center border-4 rounded-lg" style={{ borderColor: borderColor, backgroundColor: yellowColor, willChange: 'transform' }}>
-              <div ref={leftEmojiRef} className="w-20 h-20 rounded opacity-0 transition-none" style={{ backgroundColor: blueColor, filter: 'blur(2px)', willChange: 'opacity', transform: 'translateZ(0)' }}></div>
+            <div className="w-32 h-32 flex items-center justify-center border-4 rounded-full" style={{ borderColor: borderColor, backgroundColor: yellowColor, willChange: 'transform' }}>
+              <div ref={leftEmojiRef} className="w-20 h-20 rounded-full opacity-0 transition-none" style={{ backgroundColor: blueColor, filter: 'blur(10px)', willChange: 'opacity', transform: 'translateZ(0)' }}></div>
             </div>
-            <div className="w-32 h-32 flex items-center justify-center border-4 rounded-lg" style={{ borderColor: borderColor, backgroundColor: yellowColor, willChange: 'transform' }}>
-              <div ref={rightEmojiRef} className="w-20 h-20 rounded opacity-0 transition-none" style={{ backgroundColor: blueColor, filter: 'blur(2px)', willChange: 'opacity', transform: 'translateZ(0)' }}></div>
+            <div className="w-32 h-32 flex items-center justify-center border-4 rounded-full" style={{ borderColor: borderColor, backgroundColor: yellowColor, willChange: 'transform' }}>
+              <div ref={rightEmojiRef} className="w-20 h-20 rounded-full opacity-0 transition-none" style={{ backgroundColor: blueColor, filter: 'blur(10px)', willChange: 'opacity', transform: 'translateZ(0)' }}></div>
             </div>
           </div>
 
