@@ -106,12 +106,12 @@
       const [pulseDuration, setPulseDuration] = useState(70); // ms
       
       // RGB color inputs
-      const [yellowR, setYellowR] = useState(255);
-      const [yellowG, setYellowG] = useState(215);
+      const [yellowR, setYellowR] = useState(67);
+      const [yellowG, setYellowG] = useState(67);
       const [yellowB, setYellowB] = useState(0);
-      const [blueR, setBlueR] = useState(85);
-      const [blueG, setBlueG] = useState(85);
-      const [blueB, setBlueB] = useState(255);
+      const [blueR, setBlueR] = useState(0);
+      const [blueG, setBlueG] = useState(0);
+      const [blueB, setBlueB] = useState(180);
 
       // DOM Refs for direct manipulation (Bypasses React render lag)
       const leftEmojiRef = useRef(null);
@@ -240,55 +240,50 @@
 
       const executeFlash = (offsetMs) => {
         const startTime = performance.now();
-        const FLASH_DURATION = pulseDuration;
-        let hasShownFirstBlock = false;
-        let hasShownSecondBlock = false;
-        
+        const absOffset = Math.abs(offsetMs);
+        // Co-terminating: both pulses end at the same moment.
+        // First  block visible  t = 0            …  t = absOffset + pulseDuration
+        // Second block visible  t = absOffset    …  t = absOffset + pulseDuration
+        const endTime = absOffset + pulseDuration;
+
+        let hasShownFirst  = false;
+        let hasShownSecond = false;
+
         const animate = (now) => {
           const elapsed = now - startTime;
-          
-          // Block 1 (left if offset positive, right if negative, or both if 0)
-          if (!hasShownFirstBlock && (offsetMs >= 0 || offsetMs === 0)) {
-            if (leftEmojiRef.current) {
-              leftEmojiRef.current.style.opacity = '1';
+
+          // Show first block immediately at t = 0
+          if (!hasShownFirst) {
+            if (offsetMs >= 0) {
+              if (leftEmojiRef.current)  leftEmojiRef.current.style.opacity  = '1';
+              if (offsetMs === 0 && rightEmojiRef.current) rightEmojiRef.current.style.opacity = '1';
+            } else {
+              if (rightEmojiRef.current) rightEmojiRef.current.style.opacity = '1';
             }
-            if (offsetMs === 0 && rightEmojiRef.current) {
-              rightEmojiRef.current.style.opacity = '1';
-            }
-            hasShownFirstBlock = true;
-          } else if (!hasShownFirstBlock && offsetMs < 0) {
-            if (rightEmojiRef.current) {
-              rightEmojiRef.current.style.opacity = '1';
-            }
-            hasShownFirstBlock = true;
+            hasShownFirst = true;
           }
-          
-          // Block 2 (delayed block)
-          if (!hasShownSecondBlock && elapsed >= Math.abs(offsetMs)) {
-            if (offsetMs > 0 && rightEmojiRef.current) {
-              rightEmojiRef.current.style.opacity = '1';
-            } else if (offsetMs < 0 && leftEmojiRef.current) {
-              leftEmojiRef.current.style.opacity = '1';
-            }
-            hasShownSecondBlock = true;
+
+          // Show second (delayed) block at t = absOffset
+          if (!hasShownSecond && elapsed >= absOffset) {
+            if (offsetMs > 0  && rightEmojiRef.current) rightEmojiRef.current.style.opacity = '1';
+            if (offsetMs < 0  && leftEmojiRef.current)  leftEmojiRef.current.style.opacity  = '1';
+            hasShownSecond = true;
           }
-          
-          // Hide all blocks after FLASH_DURATION from the SECOND block
-          const maxOffset = Math.abs(offsetMs);
-          if (elapsed >= maxOffset + FLASH_DURATION) {
-            if (leftEmojiRef.current) leftEmojiRef.current.style.opacity = '0';
+
+          // Hide both together at t = absOffset + pulseDuration
+          if (elapsed >= endTime) {
+            if (leftEmojiRef.current)  leftEmojiRef.current.style.opacity  = '0';
             if (rightEmojiRef.current) rightEmojiRef.current.style.opacity = '0';
-            
+
             flashEndTimeRef.current = performance.now();
             setPhase('response');
-            
             playHaptic();
-            return; // Stop animation loop
+            return;
           }
-          
+
           requestAnimationFrame(animate);
         };
-        
+
         requestAnimationFrame(animate);
       };
 
@@ -601,10 +596,10 @@
 
           <div className="flex gap-8 items-center justify-center mb-12" style={{ height: '200px' }}>
             <div className="w-32 h-32 flex items-center justify-center border-4 rounded-full" style={{ borderColor: borderColor, backgroundColor: yellowColor, willChange: 'transform' }}>
-              <div ref={leftEmojiRef} className="w-20 h-20 rounded-full opacity-0 transition-none" style={{ backgroundColor: blueColor, filter: 'blur(10px)', willChange: 'opacity', transform: 'translateZ(0)' }}></div>
+              <div ref={leftEmojiRef} className="w-20 h-20 rounded-full opacity-0 transition-none" style={{ backgroundColor: blueColor, filter: 'blur(6px)', willChange: 'opacity', transform: 'translateZ(0)' }}></div>
             </div>
             <div className="w-32 h-32 flex items-center justify-center border-4 rounded-full" style={{ borderColor: borderColor, backgroundColor: yellowColor, willChange: 'transform' }}>
-              <div ref={rightEmojiRef} className="w-20 h-20 rounded-full opacity-0 transition-none" style={{ backgroundColor: blueColor, filter: 'blur(10px)', willChange: 'opacity', transform: 'translateZ(0)' }}></div>
+              <div ref={rightEmojiRef} className="w-20 h-20 rounded-full opacity-0 transition-none" style={{ backgroundColor: blueColor, filter: 'blur(6px)', willChange: 'opacity', transform: 'translateZ(0)' }}></div>
             </div>
           </div>
 
